@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Афіша подій міста</title>
+    <link rel="icon" href="data:,">
     <link rel="stylesheet" href="css/style.css">
     <script src="js/app.js" defer></script>
 </head>
@@ -39,35 +40,15 @@
             
             <section id="events">
                 <h2>Події</h2>
-                <div class="cards">
-                    <article class="event-theatre">
-                        <img src="https://dovidka.biz.ua/wp-content/uploads/2016/01/nich-pered-rizdvom-plan.jpg" alt="Вистава в театрі">
-                        <div class="card-meta">
-                            <span class="badge badge-theatre">Вистава</span>
-                            <time class="event-date">15 жовтня, 19:00</time>
-                        </div>
-                        <h3>Вистава «Ніч перед Різдвом»</h3>
-                        <p>Класична комедійна постанова Національного драматичного театру.</p>
-                    </article>
-
-                    <article class="event-music">
-                        <img src="https://storage.concert.ua/JIK/4/A7/6a9a698bd5bea/5bed.jpg:v35-banner" alt="Симфонічний концерт">
-                        <div class="card-meta">
-                            <span class="badge badge-music">Концерт</span>
-                            <time class="event-date">22 жовтня, 18:30</time>
-                        </div>
-                        <h3>Симфонічний вечір при свічках</h3>
-                        <p>Шедеври класичної музики у виконанні міського камерного оркестру.</p>
-                    </article>
-
-                    <article class="event-art">
-                        <img src="https://life-art.com.ua/wp-content/uploads/2026/01/suchasnyj-zhyvopys-u-2020-h-yaki-styli-formuyut-mystecztvo-sogodni.png" alt="Художня виставка">
-                        <div class="card-meta">
-                            <span class="badge badge-art">Виставка</span>
-                            <time class="event-date">1–30 листопада</time>
-                        </div>
-                        <h3>Виставка сучасного живопису «Форми міста»</h3>
-                        <p>Експозиція робіт молодих українських художників у міській галереї.</p>
+                <!-- оновлення p#events-count -->
+                <p id="events-count">Завантаження подій...</p>
+                
+                <!-- Контейнер: #events-list -->
+                <div class="cards" id="events-list">
+                    <!-- Статичний приклад, який буде видалено через .remove() -->
+                    <article class="static-card">
+                        <h3>Статична тестова подія</h3>
+                        <p>Цей блок буде видалено динамічно скриптом.</p>
                     </article>
                 </div>
             </section>
