@@ -295,3 +295,86 @@ footer {
         top: 24px;
     }
 }
+/* Стилі для форми додавання події (ЛР8) */
+#add-event-section {
+    display: none; /* приховано за замовчуванням */
+    background-color: #ffffff;
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 24px;
+    box-shadow: 0 4px 12px rgba(21, 21, 67, 0.08);
+}
+
+#add-event-section.visible {
+    display: block; /* показується при натисканні */
+}
+
+#add-event-form {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+#add-event-form div {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+#add-event-form input,
+#add-event-form select {
+    padding: 10px 12px;
+    border: 1px solid #9ecaf6;
+    border-radius: 8px;
+    font-size: 15px;
+    outline: none;
+    transition: border-color 0.2s;
+}
+
+#add-event-form input:focus,
+#add-event-form select:focus {
+    border-color: #151543;
+}
+
+#submit-btn {
+    align-self: flex-start;
+    padding: 10px 22px;
+    background-color: #151543;
+    color: #ffffff;
+    border: none;
+    border-radius: 8px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.2s;
+}
+
+#submit-btn:hover {
+    background-color: #2a2a7a;
+}
+
+/* Кнопки фільтрації з делегуванням кліку */
+.filter-buttons {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 20px;
+}
+
+.filter-btn {
+    padding: 8px 16px;
+    background-color: #e0f2fe;
+    color: #151543;
+    border: 1px solid #9ecaf6;
+    border-radius: 20px;
+    cursor: pointer;
+    font-weight: 500;
+    transition: all 0.2s;
+}
+
+.filter-btn:hover,
+.filter-btn.active {
+    background-color: #151543;
+    color: #ffffff;
+    border-color: #151543;
+}

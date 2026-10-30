@@ -13,39 +13,59 @@
         <h1>Афіша подій міста</h1>
         <nav>
             <a href="#events">Події</a>
+            <a href="#add-event-section">Додати подію</a>
             <a href="#selected-event">Обрана подія</a>
         </nav>
     </header>
 
     <div class="layout">
         <main>
-            <section id="filter">
-                <h2>Фільтр за датою та категорією</h2>
-                <form>
+            <!-- Блок додавання нової події (Практична робота №8, Крок 1) -->
+            <section id="add-event-section">
+                <h2>Додати нову подію</h2>
+                <form id="add-event-form">
                     <div>
-                        <label for="date-filter">Дата:</label>
-                        <input type="date" id="date-filter" name="date">
+                        <label for="event-title">Назва події:</label>
+                        <input 
+                            type="text" 
+                            id="event-title" 
+                            name="title" 
+                            required 
+                            pattern=".{3,}" 
+                            placeholder="Мінімум 3 символи">
                     </div>
                     <div>
-                        <label for="category-filter">Категорія:</label>
-                        <select id="category-filter" name="category">
-                            <option value="all">Усі категорії</option>
-                            <option value="concerts">Концерти</option>
-                            <option value="theatre">Вистави</option>
-                            <option value="exhibitions">Виставки</option>
+                        <label for="event-category">Категорія:</label>
+                        <select id="event-category" name="category" required>
+                            <option value="">Оберіть категорію</option>
+                            <option value="theatre">Театральна вистава</option>
+                            <option value="concert">Музичний концерт</option>
+                            <option value="art">Художня виставка</option>
                         </select>
                     </div>
+                    <div>
+                        <label for="event-date-input">Дата події:</label>
+                        <input type="date" id="event-date-input" name="date" required>
+                    </div>
+                    <button type="submit" id="submit-btn">Додати подію</button>
                 </form>
+            </section>
+
+            <!-- Друга подія варіанта 5: контейнер кнопок фільтрації з делегуванням -->
+            <section id="filter-buttons-section">
+                <h2>Фільтр за категорією</h2>
+                <div id="category-filter-buttons" class="filter-buttons">
+                    <button type="button" class="filter-btn active" data-category="all">Усі події</button>
+                    <button type="button" class="filter-btn" data-category="theatre">Вистави</button>
+                    <button type="button" class="filter-btn" data-category="concert">Концерти</button>
+                    <button type="button" class="filter-btn" data-category="art">Виставки</button>
+                </div>
             </section>
             
             <section id="events">
                 <h2>Події</h2>
-                <!-- оновлення p#events-count -->
                 <p id="events-count">Завантаження подій...</p>
-                
-                <!-- Контейнер: #events-list -->
                 <div class="cards" id="events-list">
-                    <!-- Статичний приклад, який буде видалено через .remove() -->
                     <article class="static-card">
                         <h3>Статична тестова подія</h3>
                         <p>Цей блок буде видалено динамічно скриптом.</p>
@@ -63,6 +83,5 @@
     <footer>
         <p>Контакти організаторів: info@cityevents.ua | © 2026</p>
     </footer>
-    
 </body>
 </html>
