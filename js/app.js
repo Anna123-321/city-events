@@ -1,54 +1,30 @@
-// Практична робота №7 & №8 (Варіант 5: Афіша культурних подій міста)
+// Практична робота №9 (Варіант 5: Афіша культурних подій міста)
+// Публічний API: Nager.Date Public Holidays
+// https://date.nager.at/api/v3/PublicHolidays/2026/UA
 
-// Видалення статичної картки-заглушки (Практикум 7, Крок 2)
+//Константа URL публічного API
+const API_URL = 'https://date.nager.at/api/v3/PublicHolidays/2026/UA';
+
+// Видалення статичної картки-заглушки (Практикум 7)
 const staticCard = document.querySelector('.static-card');
 if (staticCard) {
     staticCard.remove();
 }
 
-// 1. Початковий масив даних (Практикум 6 & 7)
-const events = [
-    {
-        title: 'Вистава «Ніч перед Різдвом»',
-        category: 'theatre',
-        date: '15 жовтня, 19:00',
-        badge: 'Вистава',
-        badgeClass: 'badge-theatre',
-        description: 'Класична комедійна постанова Національного драматичного театру.',
-        imgSrc: 'https://dovidka.biz.ua/wp-content/uploads/2016/01/nich-pered-rizdvom-plan.jpg'
-    },
-    {
-        title: 'Симфонічний вечір при свічках',
-        category: 'concert',
-        date: '22 жовтня, 18:30',
-        badge: 'Концерт',
-        badgeClass: 'badge-music',
-        description: 'Шедеври класичної музики у виконанні міського камерного оркестру.',
-        imgSrc: 'https://storage.concert.ua/JIK/4/A7/6a9a698bd5bea/5bed.jpg:v35-banner'
-    },
-    {
-        title: 'Виставка сучасного живопису «Форми міста»',
-        category: 'art',
-        date: '1–30 листопада',
-        badge: 'Виставка',
-        badgeClass: 'badge-art',
-        description: 'Експозиція робіт молодих українських художників у міській галереї.',
-        imgSrc: 'https://life-art.com.ua/wp-content/uploads/2026/01/suchasnyj-zhyvopys-u-2020-h-yaki-styli-formuyut-mystecztvo-sogodni.png'
-    }
-];
-
-// Змінна для збереження активного фільтра (за замовчуванням 'all')
+// Головний масив подій (динамічно наповнюється з API)
+let events = [];
 let currentCategoryFilter = 'all';
 
-// Отримання посилань на контейнери в DOM
+// Отримання посилань на елементи DOM
 const listContainer = document.querySelector('#events-list');
 const eventsCountElement = document.querySelector('#events-count');
+const apiStatusElement = document.querySelector('#api-status');
+const refreshButton = document.querySelector('#refresh-btn');
 
-// Функція рендерингу карток у DOM (Практикум 7, Кроки 4–8)
+// Функція рендерингу карток у DOM
 function renderEvents(eventsList) {
     listContainer.innerHTML = '';
 
-    // Фільтрація списку згідно з обраною категорією
     const filteredEvents = currentCategoryFilter === 'all'
         ? eventsList
         : eventsList.filter(item => item.category === currentCategoryFilter);
@@ -85,110 +61,179 @@ function renderEvents(eventsList) {
         listContainer.append(card);
     });
 
-    // Оновлення текстового лічильника подій (Практикум 7, Крок 9)
     if (eventsCountElement) {
         eventsCountElement.textContent = `Усього активних подій: ${filteredEvents.length} (із ${eventsList.length})`;
     }
 }
 
-// Початковий рендер списку
-renderEvents(events);
+//Стан завантаження та виведення помилок
+function showLoading(isLoading) {
+    if (!apiStatusElement) return;
 
-// Практична робота №8. Обробка форми та клієнтська валідація
+    if (isLoading) {
+        apiStatusElement.className = 'status-box loading';
+        apiStatusElement.textContent = 'Отримання подій із зовнішнього API... Зачекайте.';
+        if (refreshButton) refreshButton.disabled = true;
+    } else {
+        if (!apiStatusElement.classList.contains('error')) {
+            apiStatusElement.className = 'status-box';
+            apiStatusElement.textContent = '';
+        }
+        if (refreshButton) refreshButton.disabled = false;
+    }
+}
 
-// Вибір елементів форми (Крок 2)
+function showError(message) {
+    if (!apiStatusElement) return;
+    apiStatusElement.className = 'status-box error';
+    apiStatusElement.textContent = message;
+}
+
+//Асинхронна функція запиту до API через fetch / async / await
+async function loadData() {
+    //показати стан завантаження
+    showLoading(true);
+
+    try {
+        //виконання GET-запиту
+        const response = await fetch(API_URL);
+
+        //перевірка HTTP-статусу
+        if (!response.ok) {
+            if (response.status === 404) {
+                throw new Error('Дані про події не знайдено (код 404)');
+            } else {
+                throw new Error(`Помилка сервера: код ${response.status}`);
+            }
+        }
+
+        //розбір тіла відповіді як JSON
+        const rawData = await response.json();
+        console.log('Дані, отримані від API:', rawData);
+
+        // Світлини-заглушки для візуалізації карток у галереї
+        const placeholderImages = [
+            'https://dovidka.biz.ua/wp-content/uploads/2016/01/nich-pered-rizdvom-plan.jpg',
+            'https://storage.concert.ua/JIK/4/A7/6a9a698bd5bea/5bed.jpg:v35-banner',
+            'https://life-art.com.ua/wp-content/uploads/2026/01/suchasnyj-zhyvopys-u-2020-h-yaki-styli-formuyut-mystecztvo-sogodni.png'
+        ];
+
+        //перенесення полів API (date, localName, name) у формат об'єктів афіші
+        events = rawData.map((item, index) => {
+            const formattedDate = item.date
+                ? item.date.split('-').reverse().join('.')
+                : 'Дата уточнюється';
+
+            return {
+                title: item.localName || item.name,
+                category: 'art', // Загальноміські фестивальні та культурні заходи
+                date: formattedDate,
+                badge: 'Міське свято',
+                badgeClass: 'badge-art',
+                description: `Загальноміська подія: ${item.name}. Офіційний святковий захід у календарі міста на 2026 рік.`,
+                imgSrc: placeholderImages[index % placeholderImages.length]
+            };
+        });
+
+        //виведення отриманих даних у DOM
+        renderEvents(events);
+
+    } catch (error) {
+        //обробка помилок (мережа / статус)
+        console.error('Помилка під час отримання подій:', error);
+
+        if (!navigator.onLine) {
+            showError('Відсутнє інтернет-з’єднання (режим Offline). Не вдалося завантажити події.');
+        } else if (error.message.includes('404')) {
+            showError('Дані про події не знайдено.');
+        } else {
+            showError('Не вдалося отримати перелік подій. Спробуйте пізніше.');
+        }
+    } finally {
+        //вимкнення стану завантаження в будь-якому випадку
+        showLoading(false);
+    }
+}
+
+// Початковий виклик під час завантаження сторінки
+loadData();
+
+//Кнопка «Оновити» для повторного запиту без перезавантаження
+if (refreshButton) {
+    refreshButton.addEventListener('click', () => {
+        loadData();
+    });
+}
+
+//Додавання подій через форму та валідація
 const addEventForm = document.querySelector('#add-event-form');
 const titleInput = document.querySelector('#event-title');
 
-// Крок 8. Додаткова клієнтська валідація поля назви через Constraint Validation API
-titleInput.addEventListener('input', () => {
-    if (titleInput.value.trim().length > 0 && titleInput.value.trim().length < 3) {
-        titleInput.setCustomValidity('Назва події повинна містити щонайменше 3 символи');
-    } else {
-        titleInput.setCustomValidity('');
-    }
-});
-
-// Кроки 2–7. Обробка події submit форми додавання нового запису
-addEventForm.addEventListener('submit', event => {
-    // Крок 3. Скасування стандартного перезавантаження сторінки браузером
-    event.preventDefault();
-
-    // Крок 4. Зчитування значень полів форми
-    const rawTitle = titleInput.value.trim();
-    const categoryValue = document.querySelector('#event-category').value;
-    const rawDate = document.querySelector('#event-date-input').value;
-
-    // Словник допоміжних метаданих для категорій варіанта 5
-    const categoryMeta = {
-        theatre: {
-            badge: 'Вистава',
-            badgeClass: 'badge-theatre',
-            defaultImg: 'https://dovidka.biz.ua/wp-content/uploads/2016/01/nich-pered-rizdvom-plan.jpg'
-        },
-        concert: {
-            badge: 'Концерт',
-            badgeClass: 'badge-music',
-            defaultImg: 'https://storage.concert.ua/JIK/4/A7/6a9a698bd5bea/5bed.jpg:v35-banner'
-        },
-        art: {
-            badge: 'Виставка',
-            badgeClass: 'badge-art',
-            defaultImg: 'https://life-art.com.ua/wp-content/uploads/2026/01/suchasnyj-zhyvopys-u-2020-h-yaki-styli-formuyut-mystecztvo-sogodni.png'
+if (titleInput) {
+    titleInput.addEventListener('input', () => {
+        if (titleInput.value.trim().length > 0 && titleInput.value.trim().length < 3) {
+            titleInput.setCustomValidity('Назва події повинна містити щонайменше 3 символи');
+        } else {
+            titleInput.setCustomValidity('');
         }
-    };
+    });
+}
 
-    const selectedMeta = categoryMeta[categoryValue] || {
-        badge: 'Культура',
-        badgeClass: 'badge-theatre',
-        defaultImg: 'https://dovidka.biz.ua/wp-content/uploads/2016/01/nich-pered-rizdvom-plan.jpg'
-    };
+if (addEventForm) {
+    addEventForm.addEventListener('submit', event => {
+        event.preventDefault();
 
-    // Форматування дати у вигляд "дд.мм.рррр"
-    const formattedDate = rawDate.split('-').reverse().join('.');
+        const rawTitle = titleInput.value.trim();
+        const categoryValue = document.querySelector('#event-category').value;
+        const rawDate = document.querySelector('#event-date-input').value;
 
-    // Крок 5. Створення нового об'єкта та додавання в масив подій (push)
-    const newEvent = {
-        title: rawTitle,
-        category: categoryValue,
-        date: formattedDate,
-        badge: selectedMeta.badge,
-        badgeClass: selectedMeta.badgeClass,
-        description: 'Нова запланована міська подія, додана через форму користувача.',
-        imgSrc: selectedMeta.defaultImg
-    };
+        const categoryMeta = {
+            theatre: { badge: 'Вистава', badgeClass: 'badge-theatre' },
+            concert: { badge: 'Концерт', badgeClass: 'badge-music' },
+            art: { badge: 'Виставка', badgeClass: 'badge-art' }
+        };
 
-    events.push(newEvent);
+        const selectedMeta = categoryMeta[categoryValue] || { badge: 'Подія', badgeClass: 'badge-theatre' };
+        const formattedDate = rawDate ? rawDate.split('-').reverse().join('.') : 'Дата не вказана';
 
-    // Крок 6. Повторне перемалювання списку з оновленим масивом
-    renderEvents(events);
+        const newEvent = {
+            title: rawTitle,
+            category: categoryValue,
+            date: formattedDate,
+            badge: selectedMeta.badge,
+            badgeClass: selectedMeta.badgeClass,
+            description: 'Нова запланована подія, додана через форму користувача.',
+            imgSrc: 'https://dovidka.biz.ua/wp-content/uploads/2016/01/nich-pered-rizdvom-plan.jpg'
+        };
 
-    // Крок 7. Очищення форми
-    addEventForm.reset();
-    console.log('Подію успішно додано до масиву:', newEvent);
-});
+        events.unshift(newEvent);
+        renderEvents(events);
+        addEventForm.reset();
+    });
+}
 
-// Крок 9. Друга подія варіанта 5: клік на кнопки фільтрації (делегування)
+// Фільтрація карток (делегування подій на контейнері)
 const filterButtonsContainer = document.querySelector('#category-filter-buttons');
+if (filterButtonsContainer) {
+    filterButtonsContainer.addEventListener('click', event => {
+        const clickedButton = event.target.closest('.filter-btn');
+        if (!clickedButton) return;
 
-filterButtonsContainer.addEventListener('click', event => {
-    const clickedButton = event.target.closest('.filter-btn');
-    if (!clickedButton) return;
+        document.querySelectorAll('.filter-btn').forEach(btn => btn.classList.remove('active'));
+        clickedButton.classList.add('active');
 
-    document.querySelectorAll('.filter-btn').forEach(btn => btn.classList.remove('active'));
-    clickedButton.classList.add('active');
+        currentCategoryFilter = clickedButton.dataset.category;
+        renderEvents(events);
+    });
+}
 
-    currentCategoryFilter = clickedButton.dataset.category;
-    renderEvents(events);
-});
-
-// Перемикання показу форми додавання події при кліку на пункт меню у шапці
+// Перемикання видимості секції форми у шапці
 const addEventLink = document.querySelector('header nav a[href="#add-event-section"]');
 const addEventSection = document.querySelector('#add-event-section');
 
 if (addEventLink && addEventSection) {
     addEventLink.addEventListener('click', event => {
-        event.preventDefault(); // скасовує стрибок сторінки
-        addEventSection.classList.toggle('visible'); // плавно показує / приховує форму
+        event.preventDefault();
+        addEventSection.classList.toggle('visible');
     });
 }

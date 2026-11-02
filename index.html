@@ -63,8 +63,17 @@
             </section>
             
             <section id="events">
-                <h2>Події</h2>
+                <div class="events-header">
+                    <h2>Події</h2>
+                    <!-- Крок 10: Кнопка для повторного виклику API -->
+                    <button type="button" id="refresh-btn">Оновити події з API</button>
+                </div>
+
+                <!--Стан завантаження / повідомлення про помилку -->
+                <div id="api-status" class="status-box" aria-live="polite"></div>
+
                 <p id="events-count">Завантаження подій...</p>
+                
                 <div class="cards" id="events-list">
                     <article class="static-card">
                         <h3>Статична тестова подія</h3>

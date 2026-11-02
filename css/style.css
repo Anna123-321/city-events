@@ -378,3 +378,57 @@ footer {
     color: #ffffff;
     border-color: #151543;
 }
+
+/* Стилі для ЛР9: Клієнт для API */
+.events-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 0.75rem;
+}
+
+#refresh-btn {
+    padding: 8px 16px;
+    background-color: #151543;
+    color: #ffffff;
+    border: 1px solid #9ecaf6;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.2s, opacity 0.2s;
+}
+
+#refresh-btn:hover:not(:disabled) {
+    background-color: #2a2a7a;
+}
+
+#refresh-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.status-box {
+    display: none;
+    padding: 12px 16px;
+    border-radius: 8px;
+    margin-bottom: 1rem;
+    font-size: 15px;
+    font-weight: 500;
+}
+
+.status-box.loading {
+    display: block;
+    background-color: #e0f2fe;
+    color: #0369a1;
+    border: 1px solid #bae6fd;
+}
+
+.status-box.error {
+    display: block;
+    background-color: #fee2e2;
+    color: #b91c1c;
+    border: 1px solid #fca5a5;
+}
