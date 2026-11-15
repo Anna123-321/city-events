@@ -6,25 +6,23 @@
     <title>Афіша подій міста</title>
     <link rel="icon" href="data:,">
     <link rel="stylesheet" href="css/style.css">
-    <!-- Крок 2: Підключення Vue 3 через CDN (без збірки та Node.js) -->
     <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
     <script src="js/app.js" defer></script>
 </head>
 <body>
-    <!-- ВІДКРИВАЄМО #app ТУТ, щоб Vue бачив і header, і кнопки навігації -->
     <div id="app">
         <header>
             <h1>Афіша подій міста</h1>
             <nav>
                 <a href="#events">Події</a>
                 <a href="#add-event-section" @click.prevent="toggleForm">Додати подію</a>
-                <a href="#selected-event">Зворотний зв'язок</a>
+                <a href="#selected-event">Обрані події ({{ savedEvents.length }})</a>
             </nav>
         </header>
 
         <div class="layout">
             <main>
-                <!-- Форма додавання події з реактивною видимістю -->
+                <!-- Форма додавання нової події -->
                 <section id="add-event-section" :class="{ visible: isFormVisible }">
                     <h2>Додати нову подію</h2>
                     <form id="add-event-form" @submit.prevent="addEvent">
@@ -46,6 +44,14 @@
                                 <option value="concert">Музичний концерт</option>
                                 <option value="art">Художня виставка</option>
                             </select>
+                        </div>
+                        <div>
+                            <label for="event-location">Локація проведення:</label>
+                            <input 
+                                type="text" 
+                                id="event-location" 
+                                v-model.trim="newLocation" 
+                                placeholder="Напр.: Національна опера / Палац мистецтв">
                         </div>
                         <div>
                             <label for="event-date-input">Дата події:</label>
@@ -99,43 +105,71 @@
                         </button>
                     </div>
 
-                    <!-- Повідомлення про стан запиту -->
+                    <!-- Повідомлення про стан запиту або помилку БД -->
                     <div v-if="isLoading" class="status-box loading">
                         Отримання подій із зовнішнього API... Зачекайте.
                     </div>
                     <div v-if="errorMessage" class="status-box error">
                         {{ errorMessage }}
                     </div>
+                    <div v-if="dbErrorMessage" class="status-box error">
+                        {{ dbErrorMessage }}
+                    </div>
 
-                    <!-- Реактивний підсумок кількості -->
                     <p id="events-count">
                         Усього активних подій: {{ filteredEvents.length }} (із {{ events.length }})
                     </p>
 
-                    <!-- Декларативний рендеринг списку через компонент EventCard -->
+                    <!-- Список карток подій -->
                     <div class="cards" id="events-list">
                         <event-card 
                             v-for="item in filteredEvents" 
                             :key="item.id"
+                            :id="item.id"
                             :title="item.title"
                             :category="item.category"
                             :date="item.date"
+                            :location="item.location"
                             :description="item.description"
-                            :img-src="item.imgSrc">
+                            :img-src="item.imgSrc"
+                            :is-saved="isEventSaved(item.id)"
+                            @toggle-save="toggleSaveEvent(item)">
                         </event-card>
                     </div>
                 </section>
             </main>
 
+            <!-- Бічна панель збережених в IndexedDB подій (ЛР11, Варіант 5) -->
             <aside id="selected-event">
-                <h2>Інформаційна панель</h2>
-                <p>Усі картки рендеряться декларативно за допомогою компонентної моделі Vue 3.</p>
+                <h2>Обрані події ({{ savedEvents.length }})</h2>
+                <p class="storage-hint">Збережено в IndexedDB (сховище <strong>savedEvents</strong>):</p>
+
+                <div v-if="savedEvents.length === 0" class="empty-saved">
+                    Список обраного порожній. Натисніть «Додати в обране» на будь-якій картці події.
+                </div>
+
+                <ul v-else class="saved-list">
+                    <li v-for="fav in savedEvents" :key="fav.id" class="saved-item">
+                        <div class="saved-item-info">
+                            <strong>{{ fav.name }}</strong>
+                            <span>📅 {{ fav.date }}</span>
+                            <span>📍 {{ fav.location }}</span>
+                        </div>
+                        <button 
+                            type="button" 
+                            class="delete-saved-btn" 
+                            @click="removeSavedEvent(fav.id)"
+                            title="Видалити зі збережених">
+                            Видалити
+                        </button>
+                    </li>
+                </ul>
             </aside>
         </div>
 
         <footer>
             <p>Контакти організаторів: info@cityevents.ua | © 2026</p>
         </footer>
-    </div> <!-- ЗАКРИВАЄМО #app ТУТ -->
+    </div>
 </body>
 </html>
