@@ -20,7 +20,7 @@
             </nav>
         </header>
 
-        <div class="layout">
+        <div class="layout" :class="{ 'animations-paused': isAnimationPaused }">
             <main>
                 <!-- Форма додавання нової події -->
                 <section id="add-event-section" :class="{ visible: isFormVisible }">
@@ -100,9 +100,14 @@
                 <section id="events">
                     <div class="events-header">
                         <h2>Події</h2>
-                        <button type="button" id="refresh-btn" :disabled="isLoading" @click="fetchEvents">
-                            Оновити події з API
-                        </button>
+                        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                            <button type="button" class="anim-toggle-btn" @click="toggleAnimations">
+                                {{ isAnimationPaused ? '▶ Відновити анімацію' : '⏸ Пауза анімації' }}
+                            </button>
+                            <button type="button" id="refresh-btn" :disabled="isLoading" @click="fetchEvents">
+                                Оновити події з API
+                            </button>
+                        </div>
                     </div>
 
                     <!-- Повідомлення про стан запиту або помилку БД -->

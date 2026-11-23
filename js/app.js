@@ -2,7 +2,7 @@
 // Сховище IndexedDB: "savedEvents", keyPath: "id"
 // Поля запису: id, date, name, location
 
-const { createApp, computed } = Vue;
+const { createApp, computed, ref, onMounted, watch } = Vue;
 
 // Ключі для localStorage (Крок 2, Крок 8)
 const LS_ALL_EVENTS_KEY = 'cityEvents_all';
@@ -135,7 +135,7 @@ async function migrateFromLocalStorageToIndexedDB() {
     localStorage.setItem(LS_MIGRATED_FLAG, 'true');
 }
 
-// Компонент картки події EventCard (Практикум 10 + Кнопка "Додати в обране")
+// Компонент EventCard (ЛР10 + ЛР11 + ЛР12: прогрес-бар днів до події)
 const EventCard = {
     name: 'EventCard',
     props: {
@@ -150,8 +150,11 @@ const EventCard = {
     },
     emits: ['toggle-save'],
     setup(props) {
+        // Розрахунок кількості днів і відсотка наближення події (Крок 4, Варіант 5)
         const daysLeftInfo = computed(() => {
-            if (!props.date) return { text: 'Дата уточнюється', status: 'unknown' };
+            if (!props.date) {
+                return { text: 'Дата уточнюється', status: 'unknown', percent: 0, progressText: '—' };
+            }
 
             let eventDateObj;
             if (props.date.includes('-')) {
@@ -160,7 +163,7 @@ const EventCard = {
                 const parts = props.date.split('.');
                 eventDateObj = new Date(parts[2], parts[1] - 1, parts[0]);
             } else {
-                return { text: props.date, status: 'unknown' };
+                return { text: props.date, status: 'unknown', percent: 0, progressText: '—' };
             }
 
             const today = new Date();
@@ -170,18 +173,48 @@ const EventCard = {
             const diffTime = eventDateObj.getTime() - today.getTime();
             const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
 
-            if (diffDays === 0) return { text: 'Сьогодні!', status: 'today' };
-            if (diffDays === 1) return { text: 'Завтра', status: 'upcoming' };
-            if (diffDays > 1) return { text: `Через ${diffDays} дн.`, status: 'upcoming' };
-            return { text: `Минула (${Math.abs(diffDays)} дн. тому)`, status: 'past' };
+            // 60 днів = шкала наближення події (що ближче подія, то більший відсоток)
+            const maxWindowDays = 60;
+
+            if (diffDays === 0) {
+                return { text: 'Сьогодні!', status: 'today', percent: 100, progressText: 'Подія вже сьогодні (100%)' };
+            }
+            if (diffDays === 1) {
+                return { text: 'Завтра', status: 'soon', percent: 97, progressText: 'Залишився 1 день (97%)' };
+            }
+            if (diffDays > 1 && diffDays <= 7) {
+                const pct = Math.round(((maxWindowDays - diffDays) / maxWindowDays) * 100);
+                return { text: `Через ${diffDays} дн.`, status: 'soon', percent: pct, progressText: `Скоро! (${pct}%)` };
+            }
+            if (diffDays > 7) {
+                const clamped = Math.min(diffDays, maxWindowDays);
+                const pct = Math.max(8, Math.round(((maxWindowDays - clamped) / maxWindowDays) * 100));
+                return { text: `Через ${diffDays} дн.`, status: 'upcoming', percent: pct, progressText: `Наближення: ${pct}%` };
+            }
+            return { text: `Минула (${Math.abs(diffDays)} дн. тому)`, status: 'past', percent: 100, progressText: 'Подія завершилась' };
         });
+
+        // Реактивна ширина для запуску CSS transition після рендеру картки
+        const animatedWidth = ref(0);
+
+        const triggerProgressAnimation = () => {
+            animatedWidth.value = 0;
+            requestAnimationFrame(() => {
+                setTimeout(() => {
+                    animatedWidth.value = daysLeftInfo.value.percent;
+                }, 40);
+            });
+        };
+
+        onMounted(triggerProgressAnimation);
+        watch(() => props.date, triggerProgressAnimation);
 
         const badgeLabel = computed(() => {
             const map = { theatre: 'Вистава', concert: 'Концерт', art: 'Виставка' };
             return map[props.category] || 'Подія';
         });
 
-        return { daysLeftInfo, badgeLabel };
+        return { daysLeftInfo, animatedWidth, badgeLabel };
     },
     template: `
         <article :class="'event-' + category" :data-category="category">
@@ -197,6 +230,22 @@ const EventCard = {
             </div>
             <h3>{{ title }}</h3>
             <div class="event-location">📍 {{ location }}</div>
+
+            <!-- ЛР12 (Варіант 5): Анімований прогрес-індикатор «днів до події» -->
+            <div class="event-progress-wrapper">
+                <div class="event-progress-label">
+                    <span>До події</span>
+                    <span>{{ daysLeftInfo.progressText }}</span>
+                </div>
+                <div class="event-progress-track">
+                    <div 
+                        class="event-progress-fill" 
+                        :class="daysLeftInfo.status"
+                        :style="{ width: animatedWidth + '%' }">
+                    </div>
+                </div>
+            </div>
+
             <p>{{ description }}</p>
             <button 
                 type="button" 
@@ -215,7 +264,7 @@ const DEFAULT_EVENTS = [
         id: 1,
         title: 'Вистава «Ніч перед Різдвом»',
         category: 'theatre',
-        date: '2026-12-24',
+        date: '2026-11-23',
         location: 'Національний драматичний театр',
         description: 'Класична комедійна постанова Національного драматичного театру.',
         imgSrc: 'https://dovidka.biz.ua/wp-content/uploads/2016/01/nich-pered-rizdvom-plan.jpg'
@@ -224,7 +273,7 @@ const DEFAULT_EVENTS = [
         id: 2,
         title: 'Симфонічний вечір при свічках',
         category: 'concert',
-        date: '2026-11-20',
+        date: '2026-11-26',
         location: 'Міська філармонія',
         description: 'Шедеври класичної музики у виконанні міського камерного оркестру.',
         imgSrc: 'https://storage.concert.ua/JIK/4/A7/6a9a698bd5bea/5bed.jpg:v35-banner'
@@ -233,7 +282,7 @@ const DEFAULT_EVENTS = [
         id: 3,
         title: 'Виставка живопису «Форми міста»',
         category: 'art',
-        date: '2026-11-15',
+        date: '2026-12-24',
         location: 'Міська галерея мистецтв',
         description: 'Експозиція робіт сучасних українських митців.',
         imgSrc: 'https://life-art.com.ua/wp-content/uploads/2026/01/suchasnyj-zhyvopys-u-2020-h-yaki-styli-formuyut-mystecztvo-sogodni.png'
@@ -251,6 +300,7 @@ createApp({
             savedEvents: [],
             currentCategory: 'all',
             isFormVisible: false,
+            isAnimationPaused: false,
             isLoading: false,
             errorMessage: '',
             dbErrorMessage: '',
@@ -270,6 +320,9 @@ createApp({
     methods: {
         toggleForm() {
             this.isFormVisible = !this.isFormVisible;
+        },
+        toggleAnimations() {
+            this.isAnimationPaused = !this.isAnimationPaused;
         },
         setCategory(cat) {
             this.currentCategory = cat;
