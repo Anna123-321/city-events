@@ -247,13 +247,18 @@ const EventCard = {
             </div>
 
             <p>{{ description }}</p>
-            <button 
-                type="button" 
-                class="fav-btn" 
-                :class="{ saved: isSaved }"
-                @click="$emit('toggle-save')">
-                {{ isSaved ? '★ В обраному (Видалити)' : '☆ Додати в обране' }}
-            </button>
+            <div class="card-actions">
+                <a :href="'#/events/' + id" data-link class="details-link">
+                    Детальніше →
+                </a>
+                <button 
+                    type="button" 
+                    class="fav-btn" 
+                    :class="{ saved: isSaved }"
+                    @click="$emit('toggle-save')">
+                    {{ isSaved ? '★ В обраному (Видалити)' : '☆ Додати в обране' }}
+                </button>
+            </div>
         </article>
     `
 };
@@ -288,6 +293,45 @@ const DEFAULT_EVENTS = [
         imgSrc: 'https://life-art.com.ua/wp-content/uploads/2026/01/suchasnyj-zhyvopys-u-2020-h-yaki-styli-formuyut-mystecztvo-sogodni.png'
     }
 ];
+//Клієнтська маршрутизація (Hash-based роутинг)
+// Маршрути: "/" (головна), "/events/:id" (деталі події), "/saved" (обрані з IndexedDB)
+const routes = [
+    { path: '/', name: 'home' },
+    { path: '/events/:id', name: 'detail' },
+    { path: '/saved', name: 'saved' }
+];
+
+// Крок 4: Зіставлення поточного шляху з патернами та витягування параметра :id
+function matchRoute(path) {
+    const cleanPath = path.split('?')[0];
+    const pathParts = cleanPath.split('/').filter(Boolean);
+
+    for (const route of routes) {
+        const routeParts = route.path.split('/').filter(Boolean);
+        if (routeParts.length !== pathParts.length) continue;
+
+        const params = {};
+        const isMatch = routeParts.every((part, i) => {
+            if (part.startsWith(':')) {
+                params[part.slice(1)] = decodeURIComponent(pathParts[i]);
+                return true;
+            }
+            return part === pathParts[i];
+        });
+
+        if (isMatch) return { name: route.name, params };
+    }
+
+    return null; // Маршрут не знайдено -> 404
+}
+
+// Крок 6: Програмна навігація без перезавантаження сторінки
+function navigate(hashUrl) {
+    const targetHash = hashUrl.startsWith('#') ? hashUrl : '#' + hashUrl;
+    if (window.location.hash !== targetHash) {
+        window.location.hash = targetHash;
+    }
+}
 
 // Головний застосунок Vue 3
 createApp({
@@ -301,6 +345,9 @@ createApp({
             currentCategory: 'all',
             isFormVisible: false,
             isAnimationPaused: false,
+            currentRoute: 'home',
+            currentPath: '/',
+            routeParams: {},
             isLoading: false,
             errorMessage: '',
             dbErrorMessage: '',
@@ -315,11 +362,47 @@ createApp({
         filteredEvents() {
             if (this.currentCategory === 'all') return this.events;
             return this.events.filter(item => item.category === this.currentCategory);
-        }
+        },
+        // Крок 8 (Варіант 5): Пошук деталей події за :id без повторного fetch-запиту
+        selectedEventDetail() {
+            const targetId = String(this.routeParams.id);
+            const fromAll = this.events.find(item => String(item.id) === targetId);
+            if (fromAll) return fromAll;
+
+            const fromSaved = this.savedEvents.find(item => String(item.id) === targetId);
+            if (fromSaved) {
+                return {
+                    id: fromSaved.id,
+                    title: fromSaved.name,
+                    date: fromSaved.date,
+                    location: fromSaved.location,
+                    category: 'Обрана подія',
+                    description: 'Подію завантажено зі збереженого сховища IndexedDB.'
+                };
+            }
+            return null;
+        },
     },
     methods: {
         toggleForm() {
             this.isFormVisible = !this.isFormVisible;
+        },
+        openFormOnHome() {
+            this.isFormVisible = true;
+        },
+        // Крок 7: Синхронізація поточного маршруту з location.hash
+        syncRoute() {
+            const rawPath = window.location.hash.slice(1) || '/';
+            this.currentPath = rawPath;
+            const matched = matchRoute(rawPath);
+
+            if (matched) {
+                this.currentRoute = matched.name;
+                this.routeParams = matched.params;
+            } else {
+                this.currentRoute = '404';
+                this.routeParams = {};
+            }
         },
         toggleAnimations() {
             this.isAnimationPaused = !this.isAnimationPaused;
@@ -445,5 +528,15 @@ createApp({
             console.error('Помилка доступу до IndexedDB:', error);
             this.dbErrorMessage = 'Локальна база даних IndexedDB недоступна (можливо, увімкнено приватний режим перегляду).';
         }
+        // Ініціалізація роутера та перехоплення кліків по [data-link] (Кроки 6–7)
+        this.syncRoute();
+        window.addEventListener('hashchange', this.syncRoute);
+
+        document.addEventListener('click', (event) => {
+            const link = event.target.closest('a[data-link]');
+            if (!link) return;
+            event.preventDefault();
+            navigate(link.getAttribute('href'));
+        });
     }
 }).mount('#app');

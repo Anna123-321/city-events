@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Афіша подій міста</title>
+    <title>Афіша подій міста — SPA</title>
     <link rel="icon" href="data:,">
     <link rel="stylesheet" href="css/style.css">
     <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
@@ -13,144 +13,173 @@
     <div id="app">
         <header>
             <h1>Афіша подій міста</h1>
+            <!-- Крок 6: Внутрішні посилання з атрибутом data-link -->
             <nav>
-                <a href="#events">Події</a>
-                <a href="#add-event-section" @click.prevent="toggleForm">Додати подію</a>
-                <a href="#selected-event">Обрані події ({{ savedEvents.length }})</a>
+                <a href="#/" data-link :class="{ 'active-link': currentRoute === 'home' }">Події</a>
+                <a href="#/" data-link @click="openFormOnHome">Додати подію</a>
+                <a href="#/saved" data-link :class="{ 'active-link': currentRoute === 'saved' }">
+                    Обрані події ({{ savedEvents.length }})
+                </a>
             </nav>
         </header>
 
         <div class="layout" :class="{ 'animations-paused': isAnimationPaused }">
-            <main>
-                <!-- Форма додавання нової події -->
-                <section id="add-event-section" :class="{ visible: isFormVisible }">
-                    <h2>Додати нову подію</h2>
-                    <form id="add-event-form" @submit.prevent="addEvent">
-                        <div>
-                            <label for="event-title">Назва події:</label>
-                            <input 
-                                type="text" 
-                                id="event-title" 
-                                v-model.trim="newTitle" 
-                                required 
-                                pattern=".{3,}" 
-                                placeholder="Мінімум 3 символи">
+            <!-- Крок 2: Єдиний контейнер для рендеру «сторінок» SPA -->
+            <main id="spa-view">
+
+                <!-- ================= МАРШРУТ 1: "/" (Головна — список подій) ================= -->
+                <template v-if="currentRoute === 'home'">
+                    <section id="add-event-section" :class="{ visible: isFormVisible }">
+                        <h2>Додати нову подію</h2>
+                        <form id="add-event-form" @submit.prevent="addEvent">
+                            <div>
+                                <label for="event-title">Назва події:</label>
+                                <input type="text" id="event-title" v-model.trim="newTitle" required pattern=".{3,}" placeholder="Мінімум 3 символи">
+                            </div>
+                            <div>
+                                <label for="event-category">Категорія:</label>
+                                <select id="event-category" v-model="newCategory" required>
+                                    <option value="">Оберіть категорію</option>
+                                    <option value="theatre">Театральна вистава</option>
+                                    <option value="concert">Музичний концерт</option>
+                                    <option value="art">Художня виставка</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label for="event-location">Локація проведення:</label>
+                                <input type="text" id="event-location" v-model.trim="newLocation" placeholder="Напр.: Національна опера">
+                            </div>
+                            <div>
+                                <label for="event-date-input">Дата події:</label>
+                                <input type="date" id="event-date-input" v-model="newDate" required>
+                            </div>
+                            <button type="submit" id="submit-btn">Додати подію</button>
+                        </form>
+                    </section>
+
+                    <section id="filter-buttons-section">
+                        <h2>Фільтр за категорією</h2>
+                        <div class="filter-buttons">
+                            <button type="button" class="filter-btn" :class="{ active: currentCategory === 'all' }" @click="setCategory('all')">Усі події</button>
+                            <button type="button" class="filter-btn" :class="{ active: currentCategory === 'theatre' }" @click="setCategory('theatre')">Вистави</button>
+                            <button type="button" class="filter-btn" :class="{ active: currentCategory === 'concert' }" @click="setCategory('concert')">Концерти</button>
+                            <button type="button" class="filter-btn" :class="{ active: currentCategory === 'art' }" @click="setCategory('art')">Виставки</button>
                         </div>
-                        <div>
-                            <label for="event-category">Категорія:</label>
-                            <select id="event-category" v-model="newCategory" required>
-                                <option value="">Оберіть категорію</option>
-                                <option value="theatre">Театральна вистава</option>
-                                <option value="concert">Музичний концерт</option>
-                                <option value="art">Художня виставка</option>
-                            </select>
+                    </section>
+
+                    <section id="events">
+                        <div class="events-header">
+                            <h2>Події</h2>
+                            <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                                <button type="button" class="anim-toggle-btn" @click="toggleAnimations">
+                                    {{ isAnimationPaused ? '▶ Відновити анімацію' : '⏸ Пауза анімації' }}
+                                </button>
+                                <button type="button" id="refresh-btn" :disabled="isLoading" @click="fetchEvents">
+                                    Оновити події з API
+                                </button>
+                            </div>
                         </div>
-                        <div>
-                            <label for="event-location">Локація проведення:</label>
-                            <input 
-                                type="text" 
-                                id="event-location" 
-                                v-model.trim="newLocation" 
-                                placeholder="Напр.: Національна опера / Палац мистецтв">
+
+                        <div v-if="isLoading" class="status-box loading">Отримання подій із зовнішнього API... Зачекайте.</div>
+                        <div v-if="errorMessage" class="status-box error">{{ errorMessage }}</div>
+                        <div v-if="dbErrorMessage" class="status-box error">{{ dbErrorMessage }}</div>
+
+                        <p id="events-count">
+                            Усього активних подій: {{ filteredEvents.length }} (із {{ events.length }})
+                        </p>
+
+                        <div class="cards" id="events-list">
+                            <event-card 
+                                v-for="item in filteredEvents" 
+                                :key="item.id"
+                                :id="item.id"
+                                :title="item.title"
+                                :category="item.category"
+                                :date="item.date"
+                                :location="item.location"
+                                :description="item.description"
+                                :img-src="item.imgSrc"
+                                :is-saved="isEventSaved(item.id)"
+                                @toggle-save="toggleSaveEvent(item)">
+                            </event-card>
                         </div>
-                        <div>
-                            <label for="event-date-input">Дата події:</label>
-                            <input type="date" id="event-date-input" v-model="newDate" required>
+                    </section>
+                </template>
+
+                <!-- ================= МАРШРУТ 2: "/events/:id" (Деталі події) ================= -->
+                <section v-else-if="currentRoute === 'detail'" id="event-detail-page">
+                    <a href="#/" data-link class="back-link">← Назад до всіх подій</a>
+
+                    <div v-if="selectedEventDetail" class="event-detail-card">
+                        <img v-if="selectedEventDetail.imgSrc" :src="selectedEventDetail.imgSrc" :alt="selectedEventDetail.title">
+                        <div class="card-meta">
+                            <span class="badge badge-art">{{ selectedEventDetail.category || 'Подія' }}</span>
+                            <time class="event-date">📅 {{ selectedEventDetail.date }}</time>
                         </div>
-                        <button type="submit" id="submit-btn">Додати подію</button>
-                    </form>
+                        <h2>{{ selectedEventDetail.title }}</h2>
+                        <p class="event-location">📍 Локація: {{ selectedEventDetail.location }}</p>
+                        <p style="margin: 14px 0 20px; line-height: 1.6;">
+                            {{ selectedEventDetail.description || 'Детальний опис культурної події міста.' }}
+                        </p>
+                        <button 
+                            type="button" 
+                            class="fav-btn" 
+                            :class="{ saved: isEventSaved(selectedEventDetail.id) }"
+                            @click="toggleSaveEvent(selectedEventDetail)">
+                            {{ isEventSaved(selectedEventDetail.id) ? '★ В обраному (Видалити)' : '☆ Додати в обране' }}
+                        </button>
+                    </div>
+
+                    <div v-else class="not-found-box">
+                        <h2>Подію не знайдено</h2>
+                        <p>Подію з ідентифікатором «{{ routeParams.id }}» не знайдено в поточному списку.</p>
+                        <a href="#/" data-link class="back-link">Повернутися на головну</a>
+                    </div>
                 </section>
 
-                <!-- Кнопки фільтрації категорій -->
-                <section id="filter-buttons-section">
-                    <h2>Фільтр за категорією</h2>
-                    <div class="filter-buttons">
-                        <button 
-                            type="button" 
-                            class="filter-btn" 
-                            :class="{ active: currentCategory === 'all' }"
-                            @click="setCategory('all')">
-                            Усі події
-                        </button>
-                        <button 
-                            type="button" 
-                            class="filter-btn" 
-                            :class="{ active: currentCategory === 'theatre' }"
-                            @click="setCategory('theatre')">
-                            Вистави
-                        </button>
-                        <button 
-                            type="button" 
-                            class="filter-btn" 
-                            :class="{ active: currentCategory === 'concert' }"
-                            @click="setCategory('concert')">
-                            Концерти
-                        </button>
-                        <button 
-                            type="button" 
-                            class="filter-btn" 
-                            :class="{ active: currentCategory === 'art' }"
-                            @click="setCategory('art')">
-                            Виставки
-                        </button>
+                <!-- ================= МАРШРУТ 3: "/saved" (Збережені з IndexedDB) ================= -->
+                <section v-else-if="currentRoute === 'saved'" id="saved-events-page">
+                    <a href="#/" data-link class="back-link">← Назад до афіші</a>
+                    <h2>Збережені події ({{ savedEvents.length }})</h2>
+                    <p class="storage-hint">Дані завантажено зі сховища <strong>savedEvents</strong> (IndexedDB):</p>
+
+                    <div v-if="savedEvents.length === 0" class="empty-saved">
+                        Список обраного порожній. Перейдіть на <a href="#/" data-link>головну сторінку</a> та додайте події в обране.
                     </div>
+
+                    <ul v-else class="saved-list">
+                        <li v-for="fav in savedEvents" :key="fav.id" class="saved-item">
+                            <div class="saved-item-info">
+                                <strong>{{ fav.name }}</strong>
+                                <span>📅 {{ fav.date }}</span>
+                                <span>📍 {{ fav.location }}</span>
+                            </div>
+                            <div style="display: flex; gap: 8px;">
+                                <a :href="'#/events/' + fav.id" data-link class="details-link">Деталі</a>
+                                <button type="button" class="delete-saved-btn" @click="removeSavedEvent(fav.id)">
+                                    Видалити
+                                </button>
+                            </div>
+                        </li>
+                    </ul>
                 </section>
 
-                <!-- Секція списку подій -->
-                <section id="events">
-                    <div class="events-header">
-                        <h2>Події</h2>
-                        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-                            <button type="button" class="anim-toggle-btn" @click="toggleAnimations">
-                                {{ isAnimationPaused ? '▶ Відновити анімацію' : '⏸ Пауза анімації' }}
-                            </button>
-                            <button type="button" id="refresh-btn" :disabled="isLoading" @click="fetchEvents">
-                                Оновити події з API
-                            </button>
-                        </div>
-                    </div>
-
-                    <!-- Повідомлення про стан запиту або помилку БД -->
-                    <div v-if="isLoading" class="status-box loading">
-                        Отримання подій із зовнішнього API... Зачекайте.
-                    </div>
-                    <div v-if="errorMessage" class="status-box error">
-                        {{ errorMessage }}
-                    </div>
-                    <div v-if="dbErrorMessage" class="status-box error">
-                        {{ dbErrorMessage }}
-                    </div>
-
-                    <p id="events-count">
-                        Усього активних подій: {{ filteredEvents.length }} (із {{ events.length }})
-                    </p>
-
-                    <!-- Список карток подій -->
-                    <div class="cards" id="events-list">
-                        <event-card 
-                            v-for="item in filteredEvents" 
-                            :key="item.id"
-                            :id="item.id"
-                            :title="item.title"
-                            :category="item.category"
-                            :date="item.date"
-                            :location="item.location"
-                            :description="item.description"
-                            :img-src="item.imgSrc"
-                            :is-saved="isEventSaved(item.id)"
-                            @toggle-save="toggleSaveEvent(item)">
-                        </event-card>
-                    </div>
+                <!-- ================= МАРШРУТ 404 (Неіснуючий шлях) ================= -->
+                <section v-else class="not-found-box">
+                    <h2>404 — Сторінку не знайдено</h2>
+                    <p>Маршрут <strong>{{ currentPath }}</strong> не існує в цьому застосунку.</p>
+                    <a href="#/" data-link class="back-link">Повернутися на головну</a>
                 </section>
+
             </main>
 
-            <!-- Бічна панель збережених в IndexedDB подій (ЛР11, Варіант 5) -->
+            <!-- Бічна панель швидкого перегляду обраного -->
             <aside id="selected-event">
                 <h2>Обрані події ({{ savedEvents.length }})</h2>
-                <p class="storage-hint">Збережено в IndexedDB (сховище <strong>savedEvents</strong>):</p>
+                <p class="storage-hint">Швидкий доступ (IndexedDB → <strong>savedEvents</strong>):</p>
 
                 <div v-if="savedEvents.length === 0" class="empty-saved">
-                    Список обраного порожній. Натисніть «Додати в обране» на будь-якій картці події.
+                    Список обраного порожній.
                 </div>
 
                 <ul v-else class="saved-list">
@@ -158,14 +187,9 @@
                         <div class="saved-item-info">
                             <strong>{{ fav.name }}</strong>
                             <span>📅 {{ fav.date }}</span>
-                            <span>📍 {{ fav.location }}</span>
                         </div>
-                        <button 
-                            type="button" 
-                            class="delete-saved-btn" 
-                            @click="removeSavedEvent(fav.id)"
-                            title="Видалити зі збережених">
-                            Видалити
+                        <button type="button" class="delete-saved-btn" @click="removeSavedEvent(fav.id)">
+                            ✕
                         </button>
                     </li>
                 </ul>
