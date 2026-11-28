@@ -469,46 +469,25 @@ createApp({
             }
         },
         // Завантаження подій із API (Практикум 9) зі збереженням у localStorage
+        // Завантаження подій із власного локального сервера Node.js (Практикум 14)
         async fetchEvents() {
             this.isLoading = true;
             this.errorMessage = '';
 
             try {
-                const response = await fetch('https://date.nager.at/api/v3/PublicHolidays/2026/UA');
+                const response = await fetch('/api/events');
                 if (!response.ok) {
                     throw new Error(response.status === 404 ? 'Дані про події не знайдено (404)' : `Код ${response.status}`);
                 }
                 const data = await response.json();
 
-                const defaultImages = [
-                    'https://dovidka.biz.ua/wp-content/uploads/2016/01/nich-pered-rizdvom-plan.jpg',
-                    'https://storage.concert.ua/JIK/4/A7/6a9a698bd5bea/5bed.jpg:v35-banner',
-                    'https://life-art.com.ua/wp-content/uploads/2026/01/suchasnyj-zhyvopys-u-2020-h-yaki-styli-formuyut-mystecztvo-sogodni.png'
-                ];
-
-                const locations = [
-                    'Майдан Незалежності / Головна сцена',
-                    'Міський парк культури та відпочинку',
-                    'Центральний палац урочистих подій'
-                ];
-
-                const mapped = data.map((item, index) => ({
-                    id: 'api-2026-' + index,
-                    title: item.localName || item.name,
-                    category: 'art',
-                    date: item.date,
-                    location: locations[index % locations.length],
-                    description: `Офіційне загальноміське свято: ${item.name}.`,
-                    imgSrc: defaultImages[index % defaultImages.length]
-                }));
-
-                this.events = mapped;
+                this.events = data;
                 saveToLocalStorage(LS_ALL_EVENTS_KEY, this.events);
             } catch (err) {
                 console.error(err);
                 this.errorMessage = !navigator.onLine 
                     ? 'Відсутнє інтернет-з’єднання (режим Offline).' 
-                    : 'Не вдалося завантажити події з API.';
+                    : 'Не вдалося завантажити події з локального сервера (/api/events).';
             } finally {
                 this.isLoading = false;
             }
