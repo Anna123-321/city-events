@@ -4,6 +4,17 @@
 
 const { createApp, computed, ref, onMounted, watch } = Vue;
 
+function escapeHtml(str) {
+    const map = {
+        '&': '&' + 'amp;',
+        '<': '&' + 'lt;',
+        '>': '&' + 'gt;',
+        '"': '&' + 'quot;',
+        "'": '&' + '#39;'
+    };
+    return String(str).replace(/[&<>"']/g, (ch) => map[ch]);
+}
+
 // Ключі для localStorage (Крок 2, Крок 8)
 const LS_ALL_EVENTS_KEY = 'cityEvents_all';
 const LS_SAVED_EVENTS_KEY = 'cityEvents_saved_legacy';
